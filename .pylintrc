@@ -1,7 +1,8 @@
 [DESIGN]
-max-attributes = 20
+max-attributes = 12
 max-args=8
-max-positional-arguments=8
+max-positional-arguments=6
+max-locals=16
 
 [FORMAT]
 max-line-length = 108

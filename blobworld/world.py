@@ -4,14 +4,27 @@ world.py — Game world: level management, spawning, collision resolution
 
 from __future__ import annotations
 
-import time
+from collections.abc import Iterator
+from typing import cast
 
 import pygame
 
 from blobworld import settings as cfg
 from blobworld import sound
 from blobworld.levels import get_level, TOTAL_LEVELS
-from blobworld.blob import PlayerBlob, OrangeBlob, GreenBlob, RedBlob, PurpleBlob, YellowBlob, WhiteBlob
+from blobworld.blob import (
+    Blob,
+    PlayerBlob,
+    OrangeBlob,
+    GreenBlob,
+    RedBlob,
+    PurpleBlob,
+    YellowBlob,
+    WhiteBlob,
+    CyanBlob,
+    PinkBlob,
+    BrownBlob,
+)
 
 
 class World:
@@ -23,33 +36,43 @@ class World:
         self.game_over:     bool = False
         self.won:           bool = False
         self.final_score:   int  = 0
-        self.level_start_time: float = time.time()
+        self.level_time:    float = 0.0
         self.total_time:    float = 0.0
         self._total_score_at_level_start: int = 0
-        self.greens:  list[GreenBlob]  = []
-        self.reds:    list[RedBlob]    = []
-        self.purples: list[PurpleBlob] = []
-        self.yellows: list[YellowBlob] = []
-        self.whites:  list[WhiteBlob]  = []
-        self.oranges: list[OrangeBlob] = []
         self._advance_pending: bool = False
+        self.player = PlayerBlob()
+        self.blobs: dict[str, list[Blob]] = {}
         self._load_level(self.current_level)
 
     def _load_level(self, n: int) -> None:
         lv = get_level(n)
-        self.player  = PlayerBlob()
-        self.greens  : list[GreenBlob]  = [GreenBlob(lv)  for _ in range(cfg.GREEN_COUNT)]
-        self.reds    : list[RedBlob]    = [RedBlob(lv)    for _ in range(lv.red_count)]
-        self.purples : list[PurpleBlob] = [PurpleBlob()   for _ in range(cfg.PURPLE_COUNT)]
-        self.oranges : list[OrangeBlob] = [OrangeBlob()   for _ in range(cfg.ORANGE_COUNT)]
-        self.yellows : list[YellowBlob] = [YellowBlob(lv) for _ in range(cfg.YELLOW_COUNT)]
-        self.whites  : list[WhiteBlob]  = [WhiteBlob(lv) for _ in range(cfg.WHITE_COUNT)]
-        self._purple_cooldown: dict[int, int] = {}
-        self._orange_cooldown: dict[int, int] = {}
-        self._advance_pending: bool = False
-        self.level_start_time = time.time()
+        self.player = PlayerBlob()
+        # Dict order is also the draw order (first drawn = furthest back)
+        self.blobs = {
+            "purple": [PurpleBlob()   for _ in range(cfg.PURPLE_COUNT)],
+            "orange": [OrangeBlob()   for _ in range(cfg.ORANGE_COUNT)],
+            "green":  [GreenBlob(lv)  for _ in range(cfg.GREEN_COUNT)],
+            "red":    [RedBlob(lv)    for _ in range(lv.red_count)],
+            "yellow": [YellowBlob(lv) for _ in range(cfg.YELLOW_COUNT)],
+            "white":  [WhiteBlob(lv)  for _ in range(cfg.WHITE_COUNT)],
+            "cyan":   [CyanBlob()     for _ in range(cfg.CYAN_COUNT)],
+            "pink":   [PinkBlob()     for _ in range(cfg.PINK_COUNT)],
+            "brown":  [BrownBlob()    for _ in range(cfg.BROWN_COUNT)],
+        }
+        self._advance_pending = False
+        self.level_time = 0.0
 
     # Level queries
+
+    @property
+    def greens(self) -> list[GreenBlob]:
+        """Return the green blob list."""
+        return cast("list[GreenBlob]", self.blobs["green"])
+
+    @property
+    def reds(self) -> list[RedBlob]:
+        """Return the red blob list."""
+        return cast("list[RedBlob]", self.blobs["red"])
 
     @property
     def greens_remaining(self) -> int:
@@ -58,33 +81,21 @@ class World:
 
     @property
     def elapsed_this_level(self) -> float:
-        """Return elapsed time (seconds) for current level."""
-        return time.time() - self.level_start_time
+        """Return play time (seconds) for the current level, excluding pauses."""
+        return self.level_time
 
     def update(self) -> None:
         """ Update the level"""
         if self.game_over:
             return
+        self.level_time += 1 / cfg.FPS
         p = self.player
         p.update()
         alive_reds = [r for r in self.reds if r.alive]
-        for g in self.greens:
-            if g.alive:
-                g.update(player=p)
-        for r in alive_reds:
-            r.update(player=p, peers=alive_reds)
-        for pu in self.purples:
-            if pu.alive:
-                pu.update(player=p)
-        for org in self.oranges:
-            if org.alive:
-                org.update(player=p)
-        for y in self.yellows:
-            if y.alive:
-                y.update(player=p)
-        for w in self.whites:
-            if w.alive:
-                w.update(player=p)
+        for group in self.blobs.values():
+            for b in group:
+                if b.alive:
+                    b.update(player=p, peers=alive_reds)
 
         self._resolve_player_green()
         self._resolve_player_red()
@@ -92,113 +103,91 @@ class World:
         self._resolve_player_orange()
         self._resolve_player_yellow()
         self._resolve_player_white()
-        self._tick_orange_cooldowns()
-        self._tick_purple_cooldowns()
+        self._resolve_player_cyan()
+        self._resolve_player_pink()
+        self._resolve_player_brown()
         self._cull_dead()
         self._check_level_complete()
 
     # Collision handlers
 
+    def _touched(self, kind: str) -> Iterator[Blob]:
+        """Yield each live blob of this kind the player is touching, marking it eaten."""
+        for b in self.blobs[kind]:
+            if b.alive and self.player.collides_with(b):
+                b.alive = False
+                yield b
+
     def _resolve_player_green(self) -> None:
-        p = self.player
-        for g in self.greens:
-            if g.alive and p.collides_with(g):
-                g.alive = False
-                p.score += cfg.SCORE_PER_GREEN
-                p.radius = min(p.radius + 1.5, cfg.BLOB_MAX_RADIUS)
-                sound.play("eat_green")
+        for _ in self._touched("green"):
+            self.player.score += cfg.SCORE_PER_GREEN
+            self.player.expand(1.5)
+            sound.play("eat_green")
 
     def _resolve_player_red(self) -> None:
-        p = self.player
         for r in self.reds:
-            if r.alive and not r.frozen and p.collides_with(r):
+            if r.alive and not r.frozen and self.player.collides_with(r):
                 sound.play("eaten_by_red")
                 pygame.time.wait(1000)
                 self._end_game(won=False)
                 return
 
     def _resolve_player_purple(self) -> None:
-        p = self.player
-        for pu in self.purples:
-            if not pu.alive:
-                continue
-            pid = id(pu)
-            if self._purple_cooldown.get(pid, 0) > 0:
-                continue
-            if p.collides_with(pu):
-                p.shrink(cfg.PURPLE_SHRINK)
-                self._purple_cooldown[pid] = cfg.FPS
-                pu.alive = False
-                sound.play("eat_purple")
+        for _ in self._touched("purple"):
+            self.player.shrink(cfg.PURPLE_SHRINK)
+            sound.play("eat_purple")
 
     def _resolve_player_orange(self) -> None:
-        p = self.player
-        for org in self.oranges:
-            if not org.alive:
-                continue
-            pid = id(org)
-            if self._orange_cooldown.get(pid, 0) > 0:
-                continue
-            if p.collides_with(org):
-                p.expand(cfg.ORANGE_EXPAND)
-                self._orange_cooldown[pid] = cfg.FPS
-                org.alive = False
-                sound.play("eat_orange")
+        for _ in self._touched("orange"):
+            self.player.expand(cfg.ORANGE_EXPAND)
+            sound.play("eat_orange")
 
     def _resolve_player_yellow(self) -> None:
-        p = self.player
-        for y in self.yellows:
-            if y.alive and p.collides_with(y):
-                y.alive = False
-                sound.play("eat_yellow")
-                for r in self.reds:
-                    r.freeze(cfg.YELLOW_FREEZE_SECONDS)
+        for _ in self._touched("yellow"):
+            sound.play("eat_yellow")
+            for r in self.reds:
+                r.freeze(cfg.YELLOW_FREEZE_SECONDS)
 
     def _resolve_player_white(self) -> None:
-        p = self.player
-        for w in self.whites:
-            if w.alive and p.collides_with(w):
-                w.alive = False
-                sound.play("eat_white")
-                for r in self.reds:
-                    r.shrink(cfg.WHITE_SHRINK)
+        for _ in self._touched("white"):
+            sound.play("eat_white")
+            for r in self.reds:
+                r.shrink(cfg.WHITE_SHRINK)
+
+    def _resolve_player_cyan(self) -> None:
+        for _ in self._touched("cyan"):
+            # Kill the no of CYAN_KILL reds closest to the player
+            alive_reds = [r for r in self.reds if r.alive]
+            alive_reds.sort(key=self.player.dist_to)
+            for r in alive_reds[:int(cfg.CYAN_KILL)]:
+                r.alive = False
+            sound.play("eat_cyan")
+
+    def _resolve_player_pink(self) -> None:
+        for _ in self._touched("pink"):
+            self.player.slow(cfg.PINK_SLOW_SECONDS)
+            sound.play("eat_pink")
+
+    def _resolve_player_brown(self) -> None:
+        for _ in self._touched("brown"):
+            self._take_points(cfg.BROWN_PENALTY)
+            sound.play("eat_brown")
+
+    def _take_points(self, amount: int) -> None:
+        """Remove points from the level score first, then the banked total (never below 0)."""
+        taken = min(self.player.score, amount)
+        self.player.score -= taken
+        self.total_score = max(0, self.total_score - (amount - taken))
 
     # Helpers
 
-    def _tick_purple_cooldowns(self) -> None:
-        """
-        Decrement per-purple-blob cooldown timers by one tick each frame,
-        removing entries that have expired. Prevents _resolve_player_purple
-        from processing the same collision repeatedly before a blob is
-        cleaned up.
-        """
-        for pid in list(self._purple_cooldown):
-            self._purple_cooldown[pid] -= 1
-            if self._purple_cooldown[pid] <= 0:
-                del self._purple_cooldown[pid]
-
-    def _tick_orange_cooldowns(self) -> None:
-        """
-        Decrement per-orange-blob cooldown timers by one tick each frame,
-        removing entries that have expired. Prevents _resolve_player_orange
-        from processing the same collision repeatedly before a blob is
-        cleaned up.
-        """
-        for pid in list(self._orange_cooldown):
-            self._orange_cooldown[pid] -= 1
-            if self._orange_cooldown[pid] <= 0:
-                del self._orange_cooldown[pid]
-
     def _cull_dead(self) -> None:
-        self.greens  = [b for b in self.greens  if b.alive]
-        self.yellows = [b for b in self.yellows if b.alive]
-        self.purples = [b for b in self.purples if b.alive]
-        self.whites =  [b for b in self.whites if b.alive]
+        self.blobs = {kind: [b for b in group if b.alive]
+                      for kind, group in self.blobs.items()}
 
     def _check_level_complete(self) -> None:
         if self.greens_remaining == 0:
-            level_time = time.time() - self.level_start_time
-            self.total_time  += level_time
+            self.total_time  += self.level_time
             self.total_score += self.player.score
 
             if self.current_level >= TOTAL_LEVELS:
@@ -219,25 +208,14 @@ class World:
         self.won         = won
         self.game_over   = True
         self.final_score = self.total_score
+        if not won:
+            self.final_score += self.player.score
+            self.total_time  += self.level_time
 
     def draw(self, surface: pygame.Surface) -> None:
         """ Draw level """
-        for b in self.purples:
-            if b.alive:
-                b.draw(surface)
-        for b in self.oranges:
-            if b.alive:
-                b.draw(surface)
-        for b in self.greens:
-            if b.alive:
-                b.draw(surface)
-        for b in self.reds:
-            if b.alive:
-                b.draw(surface)
-        for b in self.yellows:
-            if b.alive:
-                b.draw(surface)
-        for b in self.whites:
-            if b.alive:
-                b.draw(surface)
+        for group in self.blobs.values():
+            for b in group:
+                if b.alive:
+                    b.draw(surface)
         self.player.draw(surface)

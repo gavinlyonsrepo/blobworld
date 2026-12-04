@@ -1,17 +1,13 @@
 """
     levels.py — Configuration for all 10 levels
-
     Difficulty increases each level:
     - greens and yellow get faster
     - more red enemies, moving faster
 
-    Points per level = 100 (15 greens x 5 = 75, 1 yellow x 25 = 25)
-    Total across all 10 levels = 1000
 """
 
 from __future__ import annotations
 from dataclasses import dataclass
-
 
 @dataclass(frozen=True)
 class LevelConfig:
@@ -33,7 +29,6 @@ class LevelConfig:
     red_speed_min: float
     red_speed_max: float
     red_chase_speed: float
-
 
 # fmt: off
 LEVELS: list[LevelConfig] = [
@@ -73,19 +68,19 @@ LEVELS: list[LevelConfig] = [
         red_count=4, red_speed_min=2.0, red_speed_max=2.4, red_chase_speed=2.6),
 
     LevelConfig(level=8,
-        green_speed_min=1.9,  green_speed_max=2.6,  green_flee_speed=3.9,
+        green_speed_min=1.9,  green_speed_max=2.6,  green_flee_speed=3.8,
         yellow_speed_min=3.3, yellow_speed_max=4.1, yellow_flee_speed=5.0,
         red_count=4, red_speed_min=2.0, red_speed_max=2.6, red_chase_speed=2.7),
 
     LevelConfig(level=9,
-        green_speed_min=2.0,  green_speed_max=2.6,  green_flee_speed=4.0,
+        green_speed_min=2.0,  green_speed_max=2.6,  green_flee_speed=3.9,
         yellow_speed_min=3.3, yellow_speed_max=4.3, yellow_flee_speed=5.1,
         red_count=4, red_speed_min=2.0, red_speed_max=2.7, red_chase_speed=2.8),
 
     LevelConfig(level=10,
-        green_speed_min=2.0,  green_speed_max=2.7,  green_flee_speed=4.1,
-        yellow_speed_min=3.5, yellow_speed_max=4.4, yellow_flee_speed=5.3,
-        red_count=5, red_speed_min=2.0, red_speed_max=2.8, red_chase_speed=2.9),
+        green_speed_min=2.0,  green_speed_max=2.7,  green_flee_speed=4.0,
+        yellow_speed_min=3.4, yellow_speed_max=4.4, yellow_flee_speed=5.2,
+        red_count=5, red_speed_min=2.0, red_speed_max=2.7, red_chase_speed=2.9),
 ]
 # fmt: on
 

@@ -66,6 +66,8 @@ def _run_game(screen: pygame.Surface, clock: pygame.time.Clock) -> str:
                     return "menu"
                 if event.key == pygame.K_p:
                     _pause(screen, clock)
+                if event.key == pygame.K_h:
+                    cfg.HUD_ON = not cfg.HUD_ON
 
         world.update()
 
@@ -83,9 +85,11 @@ def _run_game(screen: pygame.Surface, clock: pygame.time.Clock) -> str:
                 return "quit"
             world.advance_level()
 
-        screen.fill(cfg.DARK_BG)
+        screen.fill(cfg.COLOUR_DARK_BG)
+        # Draw play-area border
+        _draw_frame(screen)
         world.draw(screen)
-        hud.draw(screen, world)
+        hud.draw(screen, world, clock.get_fps())
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
@@ -96,7 +100,7 @@ def _pause(screen: pygame.Surface, clock: pygame.time.Clock) -> None:
     sound.play("pause")
 
     font    = pygame.font.SysFont("monospace", 48, bold=True)
-    surf    = font.render("PAUSED  —  P to resume", True, cfg.WHITE)
+    surf    = font.render("PAUSED  —  P to resume", True, cfg.COLOUR_WHITE)
     overlay = pygame.Surface((cfg.SCREEN_W, cfg.SCREEN_H), pygame.SRCALPHA)
     overlay.fill((0, 0, 0, 140))
     screen.blit(overlay, (0, 0))
@@ -114,6 +118,15 @@ def _pause(screen: pygame.Surface, clock: pygame.time.Clock) -> None:
                 return
         clock.tick(15)
 
+def _draw_frame(screen: pygame.Surface) -> None:
+    """ Draw play-area border, outer cyan, inner brown"""
+    for i, colour in enumerate((cfg.COLOUR_CYAN, cfg.COLOUR_BROWN)):
+        inset = i * cfg.FRAME_W
+        pygame.draw.rect(
+            screen, colour,
+            (inset, inset, cfg.SCREEN_W - 2 * inset, cfg.SCREEN_H - 2 * inset),
+            cfg.FRAME_W,
+        )
 
 if __name__ == "__main__":
     main()

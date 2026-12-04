@@ -15,7 +15,16 @@ from blobworld import settings as cfg
 if TYPE_CHECKING:
     from blobworld.levels import LevelConfig
 
-_WHITE_DIM = (180, 180, 180)
+def _spawn_pos(clear: float = cfg.SPAWN_CLEAR_RADIUS) -> tuple[float, float]:
+    """Random spawn point, kept at least `clear` pixels from the player's start (screen centre)."""
+    cx, cy = cfg.SCREEN_W / 2, cfg.SCREEN_H / 2
+    m = cfg.SPAWN_MARGIN
+    for _ in range(50):
+        x = random.uniform(m, cfg.SCREEN_W - m)
+        y = random.uniform(m, cfg.SCREEN_H - m)
+        if math.hypot(x - cx, y - cy) >= clear:
+            break
+    return x, y   # after 50 tries (tiny screen) just accept the last point
 
 
 class Blob:
@@ -79,7 +88,6 @@ class Blob:
     def update(self, player: "PlayerBlob | None" = None,
            peers: "Sequence[Blob] | None" = None) -> None:
         """Default update behaviour: move with velocity and bounce off walls.
-
         Subclasses often override this method and use the `player` and `peers`
         arguments. They are kept here (even if unused in the base class)
         to maintain a consistent interface across all blob types.
@@ -93,7 +101,7 @@ class Blob:
         """Draw the blob as a filled circle with a light border."""
         r = int(self.radius)
         pygame.draw.circle(surface, self.colour, (int(self.x), int(self.y)), r)
-        pygame.draw.circle(surface, _WHITE_DIM, (int(self.x), int(self.y)), r, 1)
+        pygame.draw.circle(surface, cfg.COLOUR_WHITE_DIM, (int(self.x), int(self.y)), r, 1)
 
 
 class GreenBlob(Blob):
@@ -101,8 +109,7 @@ class GreenBlob(Blob):
 
     def __init__(self, level_cfg: "LevelConfig") -> None:
         super().__init__(
-            x=random.uniform(60, cfg.SCREEN_W - 60),
-            y=random.uniform(60, cfg.SCREEN_H - 60),
+            *_spawn_pos(),
             radius=cfg.GREEN_START_RADIUS,
             colour=cfg.COLOUR_GREEN,
         )
@@ -131,8 +138,7 @@ class RedBlob(Blob):
 
     def __init__(self, level_cfg: "LevelConfig") -> None:
         super().__init__(
-            x=random.uniform(60, cfg.SCREEN_W - 60),
-            y=random.uniform(60, cfg.SCREEN_H - 60),
+            *_spawn_pos(),
             radius=cfg.RED_START_RADIUS,
             colour=cfg.COLOUR_RED,
         )
@@ -160,13 +166,11 @@ class RedBlob(Blob):
         if self.delay > 0:
             self.delay -= 1
             return
-
         if self.frozen:
             self.frozen_timer -= 1 / cfg.FPS
             if self.frozen_timer <= 0:
                 self.frozen = False
             return
-
         # Separation from other reds
         if peers:
             for other in peers:
@@ -179,12 +183,11 @@ class RedBlob(Blob):
                     push = (cfg.CLUSTER_RADIUS - d) / cfg.CLUSTER_RADIUS
                     self.vx += (dx / d) * push * cfg.CLUSTER_FORCE * 3
                     self.vy += (dy / d) * push * cfg.CLUSTER_FORCE * 3
-
-                # Chase player if close
-                if player and self.dist_to(player) < cfg.CHASE_RADIUS:
-                    self._set_toward(player, self._lv.red_chase_speed)
-                else:
-                    self._wander(nudge=0.03)
+            # Chase player if close
+            if player and self.dist_to(player) < cfg.CHASE_RADIUS:
+                self._set_toward(player, self._lv.red_chase_speed)
+            else:
+                self._wander(nudge=0.03)
 
         self.x += self.vx
         self.y += self.vy
@@ -192,23 +195,20 @@ class RedBlob(Blob):
 
     def draw(self, surface: pygame.Surface) -> None:
         r = int(self.radius)
-        colour = (100, 30, 30) if self.frozen else self.colour
-
+        colour = cfg.COLOUR_DRED if self.frozen else self.colour
         pygame.draw.circle(surface, colour, (int(self.x), int(self.y)), r)
-
         if self.frozen:
-            pygame.draw.circle(surface, (140, 200, 255), (int(self.x), int(self.y)), r, 2)
+            pygame.draw.circle(surface, cfg.COLOUR_OBLOOM, (int(self.x), int(self.y)), r, 2)
         else:
-            pygame.draw.circle(surface, _WHITE_DIM, (int(self.x), int(self.y)), r, 1)
+            pygame.draw.circle(surface, cfg.COLOUR_WHITE_DIM, (int(self.x), int(self.y)), r, 1)
 
 
 class PurpleBlob(Blob):
-    """Purple blob — wanders slowly and shrinks the player on contact."""
+    """Purple blob — wanders slowly, shrinks the player on contact."""
 
     def __init__(self) -> None:
         super().__init__(
-            x=random.uniform(60, cfg.SCREEN_W - 60),
-            y=random.uniform(60, cfg.SCREEN_H - 60),
+            *_spawn_pos(),
             radius=cfg.PURPLE_START_RADIUS,
             colour=cfg.COLOUR_PURPLE,
         )
@@ -226,13 +226,11 @@ class PurpleBlob(Blob):
         self._bounce()
 
 class OrangeBlob(Blob):
-    """Orange blob — wanders very slowly expands player on contact.
-    also takes 5 points"""
+    """Orange blob — wanders slowly, expands player on contact."""
 
     def __init__(self) -> None:
         super().__init__(
-            x=random.uniform(60, cfg.SCREEN_W - 60),
-            y=random.uniform(60, cfg.SCREEN_H - 60),
+            *_spawn_pos(),
             radius=cfg.ORANGE_START_RADIUS,
             colour=cfg.COLOUR_ORANGE,
         )
@@ -254,8 +252,7 @@ class YellowBlob(Blob):
 
     def __init__(self, level_cfg: "LevelConfig") -> None:
         super().__init__(
-            x=random.uniform(60, cfg.SCREEN_W - 60),
-            y=random.uniform(60, cfg.SCREEN_H - 60),
+            *_spawn_pos(),
             radius=cfg.YELLOW_START_RADIUS,
             colour=cfg.COLOUR_YELLOW,
         )
@@ -285,16 +282,15 @@ class YellowBlob(Blob):
 
 class WhiteBlob(Blob):
     """
-    White blob — very fast, flees the player, and skrinks reds when eaten
+    White blob — very fast, flees the player, and shrinks reds when eaten
     speed = yellow blob level config speeds + 0.5
     """
 
     def __init__(self, level_cfg: "LevelConfig") -> None:
         super().__init__(
-            x=random.uniform(60, cfg.SCREEN_W - 60),
-            y=random.uniform(60, cfg.SCREEN_H - 60),
+            *_spawn_pos(),
             radius=cfg.WHITE_START_RADIUS,
-            colour=cfg.WHITE,
+            colour=cfg.COLOUR_WHITE,
         )
         self._lv = level_cfg
 
@@ -318,8 +314,86 @@ class WhiteBlob(Blob):
     def draw(self, surface: pygame.Surface) -> None:
         r = int(self.radius)
         pygame.draw.circle(surface, self.colour, (int(self.x), int(self.y)), r)
-        pygame.draw.circle(surface, (255, 240, 120), (int(self.x), int(self.y)), r, 2)
+        pygame.draw.circle(surface, cfg.COLOUR_YELLOW_DIM, (int(self.x), int(self.y)), r, 2)
 
+
+class CyanBlob(Blob):
+    """Cyan blob — wanders and kills some reds when player contact."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            *_spawn_pos(),
+            radius=cfg.CYAN_START_RADIUS,
+            colour=cfg.COLOUR_CYAN,
+        )
+        speed = random.uniform(cfg.CYAN_SPEED_MIN, cfg.CYAN_SPEED_MAX)
+        angle = random.uniform(0, 2 * math.pi)
+        self.vx = math.cos(angle) * speed
+        self.vy = math.sin(angle) * speed
+
+    def update(
+        self, player: "PlayerBlob | None" = None, peers: "list[Blob] | None" = None
+    ) -> None:
+        self._wander(nudge=0.03)
+        self.x += self.vx
+        self.y += self.vy
+        self._bounce()
+
+    def draw(self, surface: pygame.Surface) -> None:
+        super().draw(surface)
+        pygame.draw.circle(surface, self.colour, (int(self.x), int(self.y)),
+                           int(self.radius) + cfg.CYAN_RING_OFFSET, 2)
+
+class PinkBlob(Blob):
+    """Pink blob — slow chaser; slows the player on contact."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            *_spawn_pos(),
+            radius=cfg.PINK_START_RADIUS,
+            colour=cfg.COLOUR_PINK,
+        )
+        self.delay = cfg.FPS * 3  # idle for 3 seconds at start, like reds
+        angle = random.uniform(0, 2 * math.pi)
+        self.vx = math.cos(angle) * cfg.PINK_SPEED
+        self.vy = math.sin(angle) * cfg.PINK_SPEED
+
+    def update(
+        self, player: "PlayerBlob | None" = None, peers: "list[Blob] | None" = None
+    ) -> None:
+        if self.delay > 0:
+            self.delay -= 1
+            return
+        if player and self.dist_to(player) < cfg.CHASE_RADIUS:
+            self._set_toward(player, cfg.PINK_SPEED)
+        else:
+            self._wander(nudge=0.03)
+        self.x += self.vx
+        self.y += self.vy
+        self._bounce()
+
+
+class BrownBlob(Blob):
+    """Brown blob — wanders fast; takes points from the player on contact."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            *_spawn_pos(),
+            radius=cfg.BROWN_START_RADIUS,
+            colour=cfg.COLOUR_BROWN,
+        )
+        speed = random.uniform(cfg.BROWN_SPEED_MIN, cfg.BROWN_SPEED_MAX)
+        angle = random.uniform(0, 2 * math.pi)
+        self.vx = math.cos(angle) * speed
+        self.vy = math.sin(angle) * speed
+
+    def update(
+        self, player: "PlayerBlob | None" = None, peers: "list[Blob] | None" = None
+    ) -> None:
+        self._wander(nudge=0.06)
+        self.x += self.vx
+        self.y += self.vy
+        self._bounce()
 
 class PlayerBlob(Blob):
     """Player-controlled blob."""
@@ -332,6 +406,17 @@ class PlayerBlob(Blob):
             colour=cfg.COLOUR_PLAYER,
         )
         self.score: int = 0
+        self.slow_timer: float = 0.0
+
+    @property
+    def speed(self) -> float:
+        """Current movement speed, reduced while slowed."""
+        factor = cfg.PINK_SLOW_FACTOR if self.slow_timer > 0 else 1.0
+        return cfg.PLAYER_SPEED * factor
+
+    def slow(self, seconds: float) -> None:
+        """Slow the player for the given number of seconds."""
+        self.slow_timer = max(self.slow_timer, seconds)
 
     def update(
         self, player: "PlayerBlob | None" = None, peers: "list[Blob] | None" = None
@@ -352,9 +437,12 @@ class PlayerBlob(Blob):
             dx *= 0.7071  # ≈ 1/sqrt(2)
             dy *= 0.7071
 
+        if self.slow_timer > 0:
+            self.slow_timer = max(0.0, self.slow_timer - 1 / cfg.FPS)
+        speed = self.speed
         r = self.radius
-        self.x = max(r, min(cfg.SCREEN_W - r, self.x + dx * cfg.PLAYER_SPEED))
-        self.y = max(r, min(cfg.SCREEN_H - r, self.y + dy * cfg.PLAYER_SPEED))
+        self.x = max(r, min(cfg.SCREEN_W - r, self.x + dx * speed))
+        self.y = max(r, min(cfg.SCREEN_H - r, self.y + dy * speed))
 
     def shrink(self, amount: float) -> None:
         """Shrink the player blob by the given amount (clamped to minimum size)."""
@@ -367,4 +455,4 @@ class PlayerBlob(Blob):
     def draw(self, surface: pygame.Surface) -> None:
         r = int(self.radius)
         pygame.draw.circle(surface, cfg.COLOUR_PLAYER, (int(self.x), int(self.y)), r)
-        pygame.draw.circle(surface, (160, 200, 255), (int(self.x), int(self.y)), r, 2)
+        pygame.draw.circle(surface, cfg.COLOUR_LBLUE_DIM, (int(self.x), int(self.y)), r, 2)

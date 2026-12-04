@@ -50,7 +50,7 @@ def show_splash(screen: pygame.Surface, clock: pygame.time.Clock) -> str:
     total_frames    = fade_in_frames + hold_frames
     frame           = 0
     overlay = pygame.Surface((cfg.SCREEN_W, cfg.SCREEN_H))
-    overlay.fill((0, 0, 0))
+    overlay.fill(cfg.COLOUR_BLACK)
     hint_font = pygame.font.SysFont("monospace", 20)
 
     while frame < total_frames:
@@ -69,7 +69,7 @@ def show_splash(screen: pygame.Surface, clock: pygame.time.Clock) -> str:
         # Show "press any key" hint once fully visible
         if frame >= fade_in_frames:
             _centre(screen, "press any key to continue",
-                    hint_font, cfg.SCREEN_H - 40, (180, 180, 200))
+                    hint_font, cfg.SCREEN_H - 40, cfg.COLOUR_HINT_LIGHT)
         pygame.display.flip()
         clock.tick(cfg.FPS)
         frame += 1
@@ -113,26 +113,26 @@ def show_menu(screen: pygame.Surface, clock: pygame.time.Clock) -> str:
         if bg:
             screen.blit(bg, (0, 0))
         else:
-            screen.fill(cfg.DARK_BG)
+            screen.fill(cfg.COLOUR_DARK_BG)
 
         panel_x = cfg.SCREEN_W // 2 - 170
         panel_y = 60
         _draw_menu_panel(screen, panel_x, panel_y, options, selected, title_font)
         _centre(screen, "↑ ↓  navigate     ENTER  select",
-                hint_font, cfg.SCREEN_H - 40, (160, 160, 190))
+                hint_font, cfg.SCREEN_H - 40, cfg.COLOUR_OBLOOM)
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
 def _draw_menu_panel(surface, panel_x, panel_y, options, selected, font): # pylint: disable=too-many-arguments
     """Draw the semi-transparent menu panel and options."""
     panel = pygame.Surface((340, len(options) * 60 + 20), pygame.SRCALPHA)
-    panel.fill((0, 0, 0, 140))
+    panel.fill((*cfg.COLOUR_BLACK, 140))
     surface.blit(panel, (panel_x, panel_y))
     for i, option in enumerate(options):
-        colour = (80, 200, 120) if i == selected else cfg.HUD_COLOUR
+        colour = cfg.COLOUR_ACCENT_GREEN if i == selected else cfg.COLOUR_HUD
         if i == selected:
             highlight_bar = pygame.Surface((340, 52), pygame.SRCALPHA)
-            highlight_bar.fill((80, 200, 120, 40))
+            highlight_bar.fill((*cfg.COLOUR_ACCENT_GREEN, 40))
             surface.blit(highlight_bar, (panel_x, panel_y + 10 + i * 60))
         _centre(surface, option, font, panel_y + 18 + i * 60, colour)
 
@@ -143,16 +143,31 @@ def show_help(screen: pygame.Surface, clock: pygame.time.Clock) -> None: # pylin
     body_font    = pygame.font.SysFont("monospace", 18)
     hint_font    = pygame.font.SysFont("monospace", 18)
     bg = _load_image("menu_bg.jpg")
+
+    overlay = pygame.Surface((cfg.SCREEN_W, cfg.SCREEN_H), pygame.SRCALPHA)
+    overlay.fill((*cfg.COLOUR_BLACK, 172))
+
+    per_level = cfg.GREEN_COUNT * cfg.SCORE_PER_GREEN
+    perfect   = per_level * cfg.TOTAL_LEVELS
+
     # Blob legend: (colour, label, description)
     blob_guide = [
-        ((80,  140, 255), "BLUE (You)", "Eat green blobs to grow. Avoid red."),
-        ((60,  210,  90), "GREEN",      "Your prey — eat all 15 to complete level."),
-        ((220,  50,  50), "RED",        "Hunts you. One touch = game over."),
-        ((160,  60, 220), "PURPLE",     "Wanderer — shrinks you on contact."),
-        ((255, 140,   0), "ORANGE",     "Wanderer — expands you on contact."),
-        ((240, 210,  40), "YELLOW",     "Catch it: freezes reds."),
-        ((255, 255, 255), "WHITE",      "Catch it: shrinks reds."),
+        (cfg.COLOUR_PLAYER, "BLUE (You)", "Eat green blobs to grow."),
+        (cfg.COLOUR_GREEN,  "GREEN",  "Your prey — flees from you."),
+        (cfg.COLOUR_RED,    "RED",    "Hunts you. One touch = game over."),
+        (cfg.COLOUR_PINK,   "PINK",   "Slow hunter — slows you for a time on contact."),
+        (cfg.COLOUR_BROWN,  "BROWN",  f"Fast wanderer — steals {cfg.BROWN_PENALTY} points on contact."),
+        (cfg.COLOUR_YELLOW, "YELLOW", "Flees — catch it: freezes reds."),
+        (cfg.COLOUR_WHITE,  "WHITE",  "Flees — catch it: shrinks reds."),
+        (cfg.COLOUR_CYAN,   "CYAN",   "Wanderer — catch it: kills reds."),
+        (cfg.COLOUR_PURPLE, "PURPLE", "Wanderer — shrinks you on contact."),
+        (cfg.COLOUR_ORANGE, "ORANGE", "Wanderer — expands you on contact."),
     ]
+
+    # Row spacing: use what is left between the BLOBS header and the hint line
+    guide_top = 266
+    row_h = min(46, (cfg.SCREEN_H - 50 - guide_top) // len(blob_guide))
+
     while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -163,39 +178,38 @@ def show_help(screen: pygame.Surface, clock: pygame.time.Clock) -> None: # pylin
         if bg:
             screen.blit(bg, (0, 0))
         else:
-            screen.fill(cfg.DARK_BG)
-        overlay = pygame.Surface((cfg.SCREEN_W, cfg.SCREEN_H), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 172))
+            screen.fill(cfg.COLOUR_DARK_BG)
         screen.blit(overlay, (0, 0))
-        _centre(screen, "HOW TO PLAY", title_font, 20, (80, 200, 120))
+
+        _centre(screen, "HOW TO PLAY", title_font, 20, cfg.COLOUR_ACCENT_GREEN)
+
         # --- Controls ---
-        _centre(screen, "CONTROLS", section_font, 105, (240, 210, 40))
-        controls = [
-            "WASD  or  Arrow Keys — move your blob",
-            "P — pause / unpause ESC — return to menu",
-        ]
-        for i, line in enumerate(controls):
-            _centre(screen, line, body_font, 125 + i * 18, cfg.HUD_COLOUR)
-        # --- Objective ---
-        _centre(screen, "OBJECTIVE", section_font, 190, (220, 210, 40))
-        _centre(screen, "Eat all 15 GREEN blobs to complete each level.", body_font, 210, cfg.HUD_COLOUR)
-        _centre(screen, "Perfect score of 1500 pts.", body_font, 230, cfg.HUD_COLOUR)
-        # --- Scoring ---
-        _centre(screen, "SCORING - Hard mode", section_font, 260, (240, 210, 40))
-        _centre(screen, "Green = 10,  150 pts per level"\
-                , body_font, 280, cfg.HUD_COLOUR)
+        _centre(screen, "CONTROLS", section_font, 75, cfg.COLOUR_YELLOW)
+        _centre(screen, "WASD / Arrow Keys — move your blob", body_font, 98, cfg.COLOUR_HUD)
+        _centre(screen, "P — pause     ESC — menu     H — HUD on/off",
+                body_font, 118, cfg.COLOUR_HUD)
+
+        # --- Objective & scoring ---
+        _centre(screen, "OBJECTIVE", section_font, 152, cfg.COLOUR_GOLD)
+        _centre(screen, f"Eat all {cfg.GREEN_COUNT} GREEN blobs to complete each level.",
+                body_font, 174, cfg.COLOUR_HUD)
+        _centre(screen,
+                f"{cfg.DEFAULT_DIFFICULTY.title()} mode: green = {cfg.SCORE_PER_GREEN} pts, "
+                f"{per_level} per level, perfect score {perfect}.",
+                body_font, 194, cfg.COLOUR_HUD)
+
         # --- Blob guide ---
-        _centre(screen, "BLOBS", section_font, 320, (240, 210, 40))
+        _centre(screen, "BLOBS", section_font, 232, cfg.COLOUR_YELLOW)
         for i, (colour, label, desc) in enumerate(blob_guide):
-            y = 360 + i * 46
-            # coloured circle indicator
+            y = guide_top + i * row_h
             pygame.draw.circle(screen, colour, (cfg.SCREEN_W // 2 - 320, y + 10), 10)
             label_surf = section_font.render(f"{label:<16}", True, colour)
-            desc_surf  = body_font.render(desc, True, cfg.HUD_COLOUR)
+            desc_surf  = body_font.render(desc, True, cfg.COLOUR_HUD)
             screen.blit(label_surf, (cfg.SCREEN_W // 2 - 300, y))
             screen.blit(desc_surf,  (cfg.SCREEN_W // 2 - 300 + label_surf.get_width() + 10, y + 2))
+
         _centre(screen, "ESC / ENTER to return", hint_font,
-                cfg.SCREEN_H - 30, (100, 100, 140))
+                cfg.SCREEN_H - 30, cfg.COLOUR_HINT)
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
@@ -217,24 +231,24 @@ def show_about(screen: pygame.Surface, clock: pygame.time.Clock) -> None:
         if bg:
             screen.blit(bg, (0, 0))
         else:
-            screen.fill(cfg.DARK_BG)
+            screen.fill(cfg.COLOUR_DARK_BG)
         # Dark overlay so text is readable over the art
         overlay = pygame.Surface((cfg.SCREEN_W, cfg.SCREEN_H), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 160))
+        overlay.fill((*cfg.COLOUR_BLACK, 160))
         screen.blit(overlay, (0, 0))
-        _centre(screen, "ABOUT", title_font, 40, (80, 200, 120))
+        _centre(screen, "ABOUT", title_font, 40, cfg.COLOUR_ACCENT_GREEN)
 
         lines = [
-            ("Blob World", True,  (240, 210,  40)),
-            (f"Version  {__version__}", False, cfg.HUD_COLOUR),
-            ("", False, cfg.HUD_COLOUR),
-            ("On planet K2-18b, Life finds a way.", False, cfg.HUD_COLOUR),
-            ("A survival game.", False, cfg.HUD_COLOUR),
-            ("Author :  Gavin Lyons", False, cfg.HUD_COLOUR),
-            ("License:  GPL-3.0", False, cfg.HUD_COLOUR),
-            ("Source :  github.com/gavinlyonsrepo/blobworld", False, (100, 160, 255)),
-            ("", False, cfg.HUD_COLOUR),
-            ("Built with Python 3 + pygame", False, (120, 120, 150)),
+            ("Blob World", True,  cfg.COLOUR_YELLOW),
+            (f"Version  {__version__}", False, cfg.COLOUR_HUD),
+            ("", False, cfg.COLOUR_HUD),
+            ("On planet K2-18b, Life finds a way.", False, cfg.COLOUR_HUD),
+            ("A survival game.", False, cfg.COLOUR_HUD),
+            ("Author :  Gavin Lyons", False, cfg.COLOUR_HUD),
+            ("License:  GPL-3.0", False, cfg.COLOUR_HUD),
+            ("Source :  github.com/gavinlyonsrepo/blobworld", False, cfg.COLOUR_LINK),
+            ("", False, cfg.COLOUR_HUD),
+            ("Built with Python 3 + pygame", False, cfg.COLOUR_TEXT_MUTED),
         ]
         for i, (text, bold, colour) in enumerate(lines):
             font = body_font
@@ -243,7 +257,7 @@ def show_about(screen: pygame.Surface, clock: pygame.time.Clock) -> None:
             _centre(screen, text, font, 110 + i * 34, colour)
 
         _centre(screen, "ESC / ENTER to return", hint_font,
-        cfg.SCREEN_H - 30, (100, 100, 140))
+        cfg.SCREEN_H - 30, cfg.COLOUR_HINT)
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
@@ -273,30 +287,30 @@ def show_settings(screen, clock):
             if event.type == pygame.MOUSEBUTTONDOWN and hover:
                 success, messages = install_desktop_entry()
 
-        screen.fill(cfg.DARK_BG)
-        _centre(screen, "Settings", title_font, 60, (80, 200, 120))
+        screen.fill(cfg.COLOUR_DARK_BG)
+        _centre(screen, "Settings", title_font, 60, cfg.COLOUR_ACCENT_GREEN)
         set_text = f"Settings are in the config.ini file at {_CONFIG_PATH}"
         _centre(screen, set_text, btn_font,
-        150, (100, 100, 140))
+        150, cfg.COLOUR_HINT)
         # Install button
         _draw_button(screen, "INSTALL DESKTOP ENTRY", btn_rect, btn_font, hover)
         # Feedback messages after install
         if messages:
-            col = (80, 200, 120) if success else (220, 60, 60)
+            col = cfg.COLOUR_ACCENT_GREEN if success else cfg.COLOUR_DANGER
             for i, msg in enumerate(messages):
                 _centre(screen, msg, hint_font, 550 + i * 26, col)
 
         _centre(screen, "ESC to return", hint_font,
-                cfg.SCREEN_H - 35, (100, 100, 140))
+                cfg.SCREEN_H - 35, cfg.COLOUR_HINT)
 
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
 def _draw_button(surface, text, rect, font, hover=False):
-    colour = (80, 200, 120) if hover else (50, 130, 80)
+    colour = cfg.COLOUR_ACCENT_GREEN if hover else cfg.COLOUR_BUTTON
     pygame.draw.rect(surface, colour, rect, border_radius=6)
-    pygame.draw.rect(surface, (180, 180, 180), rect, 1, border_radius=6)
-    surf = font.render(text, True, (255, 255, 255))
+    pygame.draw.rect(surface, cfg.COLOUR_WHITE_DIM, rect, 1, border_radius=6)
+    surf = font.render(text, True, cfg.COLOUR_WHITE)
     surface.blit(surf, (rect.centerx - surf.get_width() // 2,
                          rect.centery - surf.get_height() // 2))
 
@@ -338,7 +352,6 @@ def install_desktop_entry() -> tuple[bool, list[str]]:
         messages.append(str(e))
         return False, messages
 
-#
 
 def show_level_complete(screen: pygame.Surface, clock: pygame.time.Clock,
                         level: int, level_score: int, total_score: int) -> str:
@@ -359,14 +372,11 @@ def show_level_complete(screen: pygame.Surface, clock: pygame.time.Clock,
                 if event.key in (pygame.K_RETURN, pygame.K_SPACE):
                     return "play"
 
-        screen.fill(cfg.DARK_BG)
-        _centre(screen, f"LEVEL {level} COMPLETE", title_font, 140, (80, 200, 120))
-        _centre(screen, f"Level score :  {level_score:>6}", body_font, 260, cfg.WHITE)
-        _centre(screen, f"Total score :  {total_score:>6}", body_font, 305, cfg.HUD_COLOUR)
-        _centre(screen, f"Next: LEVEL {level + 1} of {TOTAL_LEVELS}",
-                body_font, 385, (240, 210, 40))
+        screen.fill(cfg.COLOUR_DARK_BG)
+        _centre(screen, f"LEVEL {level} COMPLETE", title_font, 140, cfg.COLOUR_ACCENT_GREEN)
+        _draw_score_labels(screen, body_font, level, level_score, total_score)
         _centre(screen, "ENTER to continue   (auto-advancing...)",
-                hint_font, cfg.SCREEN_H - 40, (100, 100, 140))
+                hint_font, cfg.SCREEN_H - 40, cfg.COLOUR_HINT)
 
         pygame.display.flip()
         clock.tick(cfg.FPS)
@@ -374,6 +384,23 @@ def show_level_complete(screen: pygame.Surface, clock: pygame.time.Clock,
 
     return "play"
 
+def _draw_score_labels(screen: pygame.Surface, body_font: pygame.font.Font,
+                       level: int, level_score: int, total_score: int) -> None:
+    labels = [
+        ("Level score", level_score, cfg.COLOUR_HUD),
+        ("Total score", total_score, cfg.COLOUR_HUD),
+        ("Difficulty ", cfg.DEFAULT_DIFFICULTY, cfg.COLOUR_HUD),
+        ("Next level ", f"{level + 1} of {TOTAL_LEVELS}", cfg.COLOUR_YELLOW),
+    ]
+    label_x = screen.get_width() // 2 - 20
+    value_x = screen.get_width() // 2 + 20
+
+    for i, (label, value, colour) in enumerate(labels):
+        y = 260 + (i * 45)
+        label_surface = body_font.render(f"{label} :", True, colour)
+        value_surface = body_font.render(str(value), True, colour)
+        screen.blit(label_surface, (label_x - label_surface.get_width(), y))
+        screen.blit(value_surface, (value_x, y))
 
 def show_game_over(screen: pygame.Surface, clock: pygame.time.Clock, # pylint: disable=too-many-locals
                    world) -> str:
@@ -389,15 +416,16 @@ def show_game_over(screen: pygame.Surface, clock: pygame.time.Clock, # pylint: d
     level  = world.current_level
     t      = world.total_time
     header = "YOU WIN!" if won else "GAME OVER"
-    h_col  = (80, 220, 120) if won else (220, 60, 60)
+    h_col  = cfg.COLOUR_WIN_GREEN if won else cfg.COLOUR_DANGER
 
     player_name = ""
     if hs.is_high_score(score):
-        player_name = _name_entry(screen, clock, score, header, h_col,
-                                  header_font, body_font, hint_font)
-        hs.save_score(player_name, score,
-                      level_reached=level, time_seconds=t)
-        show_leaderboard(screen, clock, highlight_name=player_name)
+        player_name = _name_entry(
+            screen, clock, score, header, h_col,
+            (header_font, body_font, hint_font)
+        )
+        hs.save_score(player_name, score, level_reached=level, time_seconds=t)
+        show_leaderboard(screen, clock, highlight=(player_name, score, level))
 
     while True:
         for event in pygame.event.get():
@@ -411,22 +439,41 @@ def show_game_over(screen: pygame.Surface, clock: pygame.time.Clock, # pylint: d
                 if event.key == pygame.K_ESCAPE:
                     return "quit"
 
-        screen.fill(cfg.DARK_BG)
+        screen.fill(cfg.COLOUR_DARK_BG)
+
         _centre(screen, header, header_font, 100, h_col)
-        _centre(screen, f"SCORE :  {score}", body_font, 230, cfg.WHITE)
-        _centre(screen, f"LEVEL REACHED :  {level} / {TOTAL_LEVELS}",
-                body_font, 278, cfg.HUD_COLOUR)
+        # Game over statistics
         m, s = divmod(int(t), 60)
-        _centre(screen, f"TIME  :  {m}:{s:02d}", body_font, 326, cfg.HUD_COLOUR)
+        stats = [
+            ("SCORE", score, cfg.COLOUR_WHITE),
+            ("LEVEL REACHED", f"{level} / {TOTAL_LEVELS}", cfg.COLOUR_HUD),
+            ("TIME", f"{m}:{s:02d}", cfg.COLOUR_HUD),
+            ("DIFFICULTY", cfg.DEFAULT_DIFFICULTY, cfg.COLOUR_HUD),
+        ]
+        label_x = screen.get_width() // 2 - 20
+        value_x = screen.get_width() // 2 + 20
+        for i, (label, value, colour) in enumerate(stats):
+            y = 230 + (i * 48)
+            label_surface = body_font.render(f"{label} :", True, colour)
+            value_surface = body_font.render(str(value), True, colour)
+            screen.blit(label_surface, (label_x - label_surface.get_width(), y))
+            screen.blit(value_surface, (value_x, y))
         _centre(screen, "[R] Play Again   [M] Menu   [ESC] Quit",
-                hint_font, cfg.SCREEN_H - 50, (100, 100, 140))
+                hint_font, cfg.SCREEN_H - 50, cfg.COLOUR_HINT)
 
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
 
-def _name_entry(screen, clock, score, header, h_col, # pylint: disable=too-many-arguments
-                header_font, body_font, hint_font) -> str:
+def _name_entry(screen: pygame.Surface,
+                clock: pygame.time.Clock,
+                score: int,
+                header: str,
+                h_col,
+                fonts: tuple[pygame.font.Font, pygame.font.Font, pygame.font.Font]
+                ) -> str:
+    """Name entry screen for high scores."""
+    header_font, body_font, hint_font = fonts
     name        = ""
     max_len     = 12
     prompt_font = pygame.font.SysFont("monospace", 36, bold=True)
@@ -443,28 +490,35 @@ def _name_entry(screen, clock, score, header, h_col, # pylint: disable=too-many-
                 elif event.unicode.isprintable() and len(name) < max_len:
                     name += event.unicode.upper()
 
-        screen.fill(cfg.DARK_BG)
+        screen.fill(cfg.COLOUR_DARK_BG)
         _centre(screen, header, header_font, 80, h_col)
-        _centre(screen, f"SCORE: {score}", body_font, 180, cfg.WHITE)
-        _centre(screen, "NEW HIGH SCORE!", prompt_font, 260, (220, 200, 40))
-        _centre(screen, "Enter your name:", body_font, 320, cfg.HUD_COLOUR)
-        _centre(screen, name + "_", body_font, 370, cfg.WHITE)
+        _centre(screen, f"SCORE: {score}", body_font, 180, cfg.COLOUR_WHITE)
+        _centre(screen, "NEW HIGH SCORE!", prompt_font, 260, cfg.COLOUR_GOLD)
+        _centre(screen, "Enter your name:", body_font, 320, cfg.COLOUR_HUD)
+        _centre(screen, name + "_", body_font, 370, cfg.COLOUR_WHITE)
         _centre(screen, "ENTER to confirm", hint_font,
-                cfg.SCREEN_H - 60, (100, 100, 140))
+                cfg.SCREEN_H - 60, cfg.COLOUR_HINT)
 
         pygame.display.flip()
         clock.tick(cfg.FPS)
 
 
 def show_leaderboard(screen: pygame.Surface, clock: pygame.time.Clock,
-                     highlight_name: str = "") -> None:
+                     highlight: tuple[str, int, int] | None = None) -> None:
     """ Show Leaderboard highscores table to user"""
     title_font = pygame.font.SysFont("monospace", 44, bold=True)
     head_font  = pygame.font.SysFont("monospace", 19, bold=True)
     row_font   = pygame.font.SysFont("monospace", 21)
     hint_font  = pygame.font.SysFont("monospace", 18)
-
     entries = hs.get_top_scores()
+
+    # Highlight only the first row matching (name, score, level)
+    highlight_rank = None
+    if highlight:
+        for entry in entries:
+            if (entry.name, entry.score, entry.level_reached) == highlight:
+                highlight_rank = entry.rank
+                break
 
     while True:
         for event in pygame.event.get():
@@ -474,26 +528,29 @@ def show_leaderboard(screen: pygame.Surface, clock: pygame.time.Clock,
                     pygame.K_ESCAPE, pygame.K_RETURN):
                 return
 
-        screen.fill(cfg.DARK_BG)
-        _centre(screen, "HIGH SCORES", title_font, 30, (220, 200, 40))
+        screen.fill(cfg.COLOUR_DARK_BG)
+        _centre(screen, "HIGH SCORES", title_font, 30, cfg.COLOUR_GOLD)
         header = "#   NAME                SCORE    LVL   TIME   DATE         MODE"
-        _centre(screen, header, head_font, 100, (140, 140, 180))
-        pygame.draw.line(screen, (60, 60, 90),
+        _centre(screen, header, head_font, 100, cfg.COLOUR_TABLE_HEAD)
+        pygame.draw.line(screen, cfg.COLOUR_TABLE_LINE,
                          (60, 126), (cfg.SCREEN_W - 60, 126), 1)
 
         if not entries:
-            _centre(screen, "No scores yet!", row_font, 200, cfg.HUD_COLOUR)
+            _centre(screen, "No scores yet!", row_font, 200, cfg.COLOUR_HUD)
         else:
             for entry in entries:
                 y      = 136 + entry.rank * 38
-                colour = (220, 200, 40) if entry.name == highlight_name else cfg.HUD_COLOUR
+                colour = cfg.COLOUR_GOLD if entry.rank == highlight_rank else cfg.COLOUR_HUD
+                temp_difficulty = entry.difficulty
+                if temp_difficulty == "medium":
+                    temp_difficulty = "medi" # shorten to fit in table, match easy and hard
                 line = (f"{entry.rank:>2}.  {entry.name:<14}"
                         f"{entry.score:>7}  {entry.level_reached:>3}  "
-                        f"{entry.time_display:>6}  {entry.date[:10]} {entry.difficulty}")
+                        f"{entry.time_display:>6}  {entry.date[:10]} {temp_difficulty}")
                 _centre(screen, line, row_font, y, colour)
 
         _centre(screen, "ESC / ENTER to return", hint_font,
-                cfg.SCREEN_H - 35, (100, 100, 140))
+                cfg.SCREEN_H - 35, cfg.COLOUR_HINT)
 
         pygame.display.flip()
         clock.tick(cfg.FPS)

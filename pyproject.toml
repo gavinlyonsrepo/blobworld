@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blobworld"
-version = "1.4.0"
+version = "1.5.0"
 readme = "README.md"
 description = "A blob-eat-blob survival game, written in pygame"
 license = { text = "GPL-3.0-or-later" }
