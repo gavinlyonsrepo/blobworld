@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,11 +7,11 @@ name = "blobworld"
 version = "1.5.0"
 readme = "README.md"
 description = "A blob-eat-blob survival game, written in pygame"
-license = { text = "GPL-3.0-or-later" }
+license = "GPL-3.0-or-later"
 authors = [
     { name = "Gavin Lyons", email = "glyons66@hotmail.com" }
 ]
-keywords = ["pygame", "game", "blob", "simulation", "retro", "retro-gaming", "gaming", "blob"]
+keywords = ["pygame", "game", "blob", "simulation", "retro", "retro-gaming", "gaming", "blobworld"]
 requires-python = ">=3.10"
 dependencies = [
     "numpy",
@@ -21,7 +21,6 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Topic :: Games/Entertainment :: Arcade",
     "Intended Audience :: End Users/Desktop",
 ]
